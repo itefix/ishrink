@@ -5,6 +5,7 @@
 
 URLS_DIR="/app/urls"
 NGINX_CONF_FILE="/etc/nginx/conf.d/redirects.conf"
+HTTP_PORT="${HTTP_PORT:-8080}"
 
 # Check if jq is available
 if ! command -v jq &> /dev/null; then
@@ -103,7 +104,7 @@ generate_redirects() {
 }
 
 server {
-    listen 80 default_server;
+    listen $HTTP_PORT default_server;
     server_name _;
 
     location / {

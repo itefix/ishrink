@@ -32,6 +32,18 @@ That's it. No restart is needed after adding URLs.
 
 `add_url` is bundled inside the Docker image and available on `PATH`. It always writes files under `/app/urls` and prints a ready-to-use short URL based on `SHORT_BASE_URL` (set in `docker-compose.yml`, defaults to `https://go.example.com`).
 
+## Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SHORT_BASE_URL` | `https://go.example.com` | Base URL printed by `add_url` when displaying the ready-to-use short link |
+| `HTTP_PORT` | `8080` | Port Nginx listens on inside the container (also mapped to the same host port) |
+
+Example — run on a non-standard port:
+```bash
+HTTP_PORT=9000 docker-compose up --build -d
+```
+
 ## Adding URLs with add_url
 
 The `add_url` command simplifies adding new shortened URLs. It automatically generates short codes, handles JSON formatting, and supports prefix/suffix customization.
@@ -82,7 +94,6 @@ environment:
 | `--desc DESCRIPTION` | string | Add description/comment for the mapping |
 | `--expiry DATETIME` | ISO 8601 string | Set expiry date (e.g. `2026-12-31T23:59:59`) |
 | `--help` | none | Show usage information |
-| `SHORT_BASE_URL` | env var (set in docker-compose.yml) | Base URL used when printing the ready-to-use short link |
 
 ## List and Delete Tools
 
@@ -177,7 +188,7 @@ Each URL mapping supports:
 
 **"Connection refused" on localhost:8080?**
 - Ensure container is running: `docker-compose ps`
-- Check if port 8080 is already in use
+- Check if the port is already in use; change it with `HTTP_PORT=9000 docker-compose up -d`
 
 **Nginx welcome page appears instead of redirects?**
 - Rebuild to ensure stock `default.conf` is removed: `docker-compose up --build -d`

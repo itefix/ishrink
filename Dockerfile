@@ -15,6 +15,4 @@ RUN chmod +x /app/generate_redirects.sh /app/entrypoint.sh /app/add_url.sh /app/
     ln -sf /app/list_urls.sh /usr/local/bin/list_urls && \
     ln -sf /app/delete_url.sh /usr/local/bin/delete_url
 
-EXPOSE 80
-
 CMD ["/app/entrypoint.sh"]

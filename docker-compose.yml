@@ -5,10 +5,11 @@ services:
     build: .
     container_name: url_shortener
     ports:
-      - "8080:80"
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     volumes:
       - ./urls:/app/urls
     environment:
       - SHORT_BASE_URL=https://go.example.com
+      - HTTP_PORT=${HTTP_PORT:-8080}
     # entrypoint.sh handles startup: generate config, start watcher, run nginx
     restart: unless-stopped
