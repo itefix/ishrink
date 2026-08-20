@@ -238,10 +238,4 @@ if [[ -x /app/generate_redirects.sh ]] && command -v nginx >/dev/null 2>&1; then
     nginx -s reload >/dev/null 2>&1 || true
 fi
 
-echo "Added: /$short_code -> $url"
-echo "Short URL: ${base_short_url}/$short_code"
-echo "File: $file_path"
-
-echo ""
-echo "Current mappings:"
-jq -r '.[] | "  \(.short) -> \(.url)"' "$file_path" 2>/dev/null || true
+echo "${base_short_url}/$short_code"

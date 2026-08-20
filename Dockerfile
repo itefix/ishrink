@@ -7,7 +7,7 @@ RUN rm -f /etc/nginx/conf.d/default.conf
 
 WORKDIR /app
 
-COPY generate_redirects.sh entrypoint.sh add_url.sh list_urls.sh delete_url.sh /app/
+COPY VERSION generate_redirects.sh entrypoint.sh add_url.sh list_urls.sh delete_url.sh /app/
 COPY nginx.conf /etc/nginx/nginx.conf
 
 RUN chmod +x /app/generate_redirects.sh /app/entrypoint.sh /app/add_url.sh /app/list_urls.sh /app/delete_url.sh && \

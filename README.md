@@ -1,5 +1,7 @@
 # ishrink URL Shortener
 
+**Version:** 1.0.1 ([CHANGELOG](CHANGELOG.md))
+
 A lightweight Docker-based URL shortener using Bash, Nginx, and JSON configuration files.
 
 This solution is designed for operators who want very fast redirects, low runtime complexity, and fully transparent configuration without a database. **Note:** This setup is optimized for deployments with infrequent URL changes. For scenarios with frequent, high-volume updates (>100/min sustained), the full config regeneration on each change may become a bottleneck.
