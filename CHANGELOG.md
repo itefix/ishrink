@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-08-20
+
+### Fixed
+- `--expiry` values in ISO 8601 format (with a `T` date/time separator) are now parsed correctly. The container's `date` (BusyBox, from the `nginx:alpine` base image) rejects the literal `T` that GNU `date` on a dev host accepts, so all valid ISO 8601 expiry timestamps were being rejected by `add_url`, and could silently fail to expire in `generate_redirects` / `list_urls`. Affected: `add_url.sh`, `generate_redirects.sh`, `list_urls.sh`.
+
 ## [1.0.2] - 2026-08-20
 
 ### Added

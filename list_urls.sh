@@ -94,7 +94,7 @@ while IFS=$'\t' read -r short url expiry; do
 
     if [[ -n "$expiry" ]]; then
         expiry_out="$expiry"
-        expiry_epoch=$(date -d "$expiry" +%s 2>/dev/null || true)
+        expiry_epoch=$(date -d "${expiry//T/ }" +%s 2>/dev/null || true)
         now_epoch=$(date +%s)
 
         if [[ -z "$expiry_epoch" ]]; then

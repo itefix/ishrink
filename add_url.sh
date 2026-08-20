@@ -142,7 +142,7 @@ if [[ ! "$url" =~ ^https?:// ]]; then
     exit 1
 fi
 
-if [[ -n "$expiry" ]] && ! date -d "$expiry" +%s >/dev/null 2>&1; then
+if [[ -n "$expiry" ]] && ! date -d "${expiry//T/ }" +%s >/dev/null 2>&1; then
     echo "ERROR: --expiry must be a valid ISO 8601 date/time"
     exit 1
 fi

@@ -21,7 +21,7 @@ check_expiry() {
     fi
     
     # Parse ISO 8601 datetime and compare with current time
-    local expiry_epoch=$(date -d "$expiry_str" +%s 2>/dev/null)
+    local expiry_epoch=$(date -d "${expiry_str//T/ }" +%s 2>/dev/null)
     local now_epoch=$(date +%s)
     
     if [[ -z "$expiry_epoch" ]]; then
