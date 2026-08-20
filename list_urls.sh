@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # list_urls.sh - List entries from a JSON file in /app/urls with expiry status.
-# Usage: list_urls <file.json>
+#                Without a file argument, lists the JSON files available under /app/urls.
+# Usage: list_urls [file.json]
 
 set -e
 
@@ -9,21 +10,39 @@ URLS_DIR="/app/urls"
 
 show_usage() {
     cat << EOF
-Usage: list_urls <file.json>
+Usage: list_urls [file.json]
 
 Arguments:
-  file.json   JSON file name under /app/urls
+  file.json   JSON file name under /app/urls. If omitted, lists the JSON
+              file names available under /app/urls instead.
 
 Description:
   Lists short URLs and target URLs with expiry information and status.
 
 Examples:
-  list_urls links.json
+  list_urls               # list available JSON files
+  list_urls links.json    # list entries in links.json
 EOF
 }
 
 if [[ $# -eq 1 && "$1" == "--help" ]]; then
     show_usage
+    exit 0
+fi
+
+if [[ $# -eq 0 ]]; then
+    shopt -s nullglob
+    json_files=("$URLS_DIR"/*.json)
+    shopt -u nullglob
+
+    if [[ ${#json_files[@]} -eq 0 ]]; then
+        echo "No JSON files found in $URLS_DIR"
+        exit 0
+    fi
+
+    for json_file in "${json_files[@]}"; do
+        basename "$json_file"
+    done
     exit 0
 fi
 

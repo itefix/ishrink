@@ -1,6 +1,6 @@
 # ishrink URL Shortener
 
-**Version:** 1.0.1 ([CHANGELOG](CHANGELOG.md))
+**Version:** 1.0.2 ([CHANGELOG](CHANGELOG.md))
 
 A lightweight Docker-based URL shortener using Bash, Nginx, and JSON configuration files.
 
