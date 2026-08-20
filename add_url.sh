@@ -23,6 +23,7 @@ Options:
   --short SHORT_CODE     Use specific short code (overrides auto-generation)
   --desc DESCRIPTION     Add description/comment for this mapping
   --expiry DATETIME      Expiry date in ISO 8601 format (e.g. 2026-12-31T23:59:59)
+  --verbose              Show full output: added mapping, config regeneration log, current mappings
   --help                 Show this help message
 
 Environment:
@@ -102,6 +103,7 @@ suffix=""
 short_code=""
 description=""
 expiry=""
+verbose=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -124,6 +126,10 @@ while [[ $# -gt 0 ]]; do
         --expiry)
             expiry="$2"
             shift 2
+            ;;
+        --verbose)
+            verbose=true
+            shift
             ;;
         --help)
             show_usage
@@ -234,8 +240,21 @@ fi
 mv "$temp_file" "$file_path"
 
 if [[ -x /app/generate_redirects.sh ]] && command -v nginx >/dev/null 2>&1; then
-    /app/generate_redirects.sh
+    if [[ "$verbose" == true ]]; then
+        /app/generate_redirects.sh
+    else
+        /app/generate_redirects.sh >/dev/null
+    fi
     nginx -s reload >/dev/null 2>&1 || true
 fi
 
-echo "${base_short_url}/$short_code"
+if [[ "$verbose" == true ]]; then
+    echo "Added: /$short_code -> $url"
+    echo "Short URL: ${base_short_url}/$short_code"
+    echo "File: $file_path"
+    echo ""
+    echo "Current mappings:"
+    jq -r '.[] | "  \(.short) -> \(.url)"' "$file_path" 2>/dev/null || true
+else
+    echo "${base_short_url}/$short_code"
+fi

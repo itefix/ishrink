@@ -1,6 +1,6 @@
 # ishrink URL Shortener
 
-**Version:** 1.0.3 ([CHANGELOG](CHANGELOG.md))
+**Version:** 1.0.4 ([CHANGELOG](CHANGELOG.md))
 
 A lightweight Docker-based URL shortener using Bash, Nginx, and JSON configuration files.
 
@@ -95,6 +95,7 @@ environment:
 | `--short CODE` | string | Use specific short code (no auto-generation) |
 | `--desc DESCRIPTION` | string | Add description/comment for the mapping |
 | `--expiry DATETIME` | ISO 8601 string | Set expiry date (e.g. `2026-12-31T23:59:59`) |
+| `--verbose` | none | Show full output: added mapping, config regeneration log, current mappings (default: only the short URL is printed) |
 | `--help` | none | Show usage information |
 
 ## List and Delete Tools

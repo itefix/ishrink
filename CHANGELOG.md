@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-08-20
+
+### Added
+- `add_url` gains a `--verbose` flag to show the full output (added mapping, config regeneration log, current mappings). Without it, `add_url` prints only the short URL — this now also covers `generate_redirects.sh`'s per-entry log lines, which were previously always printed since `add_url` calls it internally to regenerate the Nginx map after every add.
+
 ## [1.0.3] - 2026-08-20
 
 ### Fixed
