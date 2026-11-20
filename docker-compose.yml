@@ -11,5 +11,6 @@ services:
     environment:
       - SHORT_BASE_URL=https://go.example.com
       - HTTP_PORT=${HTTP_PORT:-8080}
+      - HOME_REDIRECT_URL=${HOME_REDIRECT_URL:-https://itefix.net}
     # entrypoint.sh handles startup: generate config, start watcher, run nginx
     restart: unless-stopped

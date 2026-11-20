@@ -6,6 +6,15 @@
 URLS_DIR="/app/urls"
 NGINX_CONF_FILE="/etc/nginx/conf.d/redirects.conf"
 HTTP_PORT="${HTTP_PORT:-8080}"
+HOME_REDIRECT_URL="${HOME_REDIRECT_URL:-https://itefix.net}"
+
+# Validate homepage redirect target: http(s) URL made only of safe URL characters
+# (no whitespace, quotes, ';', '{', '}', '$', backslash or backticks), so it
+# cannot break out of the generated Nginx config.
+if [[ ! "$HOME_REDIRECT_URL" =~ ^https?://[A-Za-z0-9._~:/?#@!\&\(\)*+,=%-]+$ ]]; then
+    echo "ERROR: invalid HOME_REDIRECT_URL: $HOME_REDIRECT_URL (must be an http:// or https:// URL without spaces or special characters)" >&2
+    exit 1
+fi
 
 # Check if jq is available
 if ! command -v jq &> /dev/null; then
@@ -106,6 +115,10 @@ generate_redirects() {
 server {
     listen $HTTP_PORT default_server;
     server_name _;
+
+    location = / {
+        return 301 \"$HOME_REDIRECT_URL\";
+    }
 
     location / {
         if (\$redirect_target != \"\") {

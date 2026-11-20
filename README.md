@@ -1,6 +1,6 @@
 # ishrink URL Shortener
 
-**Version:** 1.0.4 ([CHANGELOG](CHANGELOG.md))
+**Version:** 1.0.5 ([CHANGELOG](CHANGELOG.md))
 
 A lightweight Docker-based URL shortener using Bash, Nginx, and JSON configuration files.
 
@@ -40,6 +40,7 @@ That's it. No restart is needed after adding URLs.
 |----------|---------|-------------|
 | `SHORT_BASE_URL` | `https://go.example.com` | Base URL printed by `add_url` when displaying the ready-to-use short link |
 | `HTTP_PORT` | `8080` | Port Nginx listens on inside the container (also mapped to the same host port) |
+| `HOME_REDIRECT_URL` | `https://itefix.net` | Where the homepage (`/`) redirects to (301); must be an `http://` or `https://` URL, otherwise generation fails |
 
 Example — run on a non-standard port:
 ```bash
