@@ -1,0 +1,7 @@
+.git
+.gitignore
+.github
+urls
+docker-compose.yml
+README.md
+CHANGELOG.md

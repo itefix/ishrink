@@ -13,6 +13,6 @@
     "short": "google",
     "url": "https://google.com",
     "description": "Google search",
-    "expiry": "2026-12-31T23:59:59"
+    "expiry": "2099-12-31T23:59:59"
   }
 ]

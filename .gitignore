@@ -1,0 +1,13 @@
+# Live URL mappings stay out of the repository.
+/urls/*
+!/urls/examples.json
+
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+.claude/
+*.log
+.env
+/ishrink

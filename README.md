@@ -1,204 +1,196 @@
 # ishrink URL Shortener
 
-**Version:** 1.0.5 ([CHANGELOG](CHANGELOG.md))
+**Version:** 2.0.0 ([CHANGELOG](CHANGELOG.md))
 
-A lightweight Docker-based URL shortener using Bash, Nginx, and JSON configuration files.
+A small URL shortener that keeps its mappings in plain JSON files. It is written in Go and runs as a Docker container.
 
-This solution is designed for operators who want very fast redirects, low runtime complexity, and fully transparent configuration without a database. **Note:** This setup is optimized for deployments with infrequent URL changes. For scenarios with frequent, high-volume updates (>100/min sustained), the full config regeneration on each change may become a bottleneck.
+It is meant for operators who want fast redirects and transparent configuration without a database, with URLs that change now and then rather than constantly: every change to a file reloads all files.
 
-## Why This Setup Stands Out
+## Features
 
-- **Nginx-native redirect speed**: redirects are served directly by Nginx location rules, not app runtime logic.
-- **No database, no migration burden**: every mapping is plain JSON in `/app/urls`, versionable and easy to audit.
-- **Zero-downtime updates**: URL changes are applied without restart through inotify-based reloads and direct tool-triggered reloads.
-- **Operationally deterministic tooling**: `add_url`, `delete_url`, and `list_urls` provide a controlled interface for lifecycle management.
-- **Safety guards built in**: duplicate short codes are blocked/warned, expiry is validated, and malformed JSON is rejected.
-- **Complex URL-safe handling**: long query-string URLs are supported and rendered safely in generated Nginx config.
-- **Container-first UX**: tools are bundled in the image and available on PATH, so behavior is consistent across environments.
+- **No database:** every mapping is plain JSON, easy to version, audit and back up.
+- **Small footprint:** a single static binary in an otherwise empty image, using only the Go standard library.
+- **No restarts:** changes to the JSON files are picked up within about a second.
+- **Expiry:** a mapping stops redirecting the moment it expires.
+- **Command line tools:** `add_url`, `list_urls` and `delete_url` are part of the image.
+- **Tolerant of mistakes:** a bad entry is logged and skipped, and a file broken while being edited keeps its previous content.
 
-## Quick Start
+## Quick start
 
 ```bash
-# 1. Start the service
-docker-compose up --build -d
+docker run -d \
+  --name ishrink \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  -v ishrink-urls:/app/urls \
+  -e SHORT_BASE_URL=https://go.example.com \
+  ghcr.io/itefix/ishrink:latest
 
-# 2. Add shortened URLs (no restart needed)
-docker-compose exec shortener add_url links.json https://github.com --short "gh"
-docker-compose exec shortener add_url links.json https://example.com --prefix "ex"
+docker exec ishrink add_url links.json https://github.com --short gh
 
-# 3. Test locally
 curl -I http://localhost:8080/gh
 ```
 
-That's it. No restart is needed after adding URLs.
+To build from a checkout and keep the JSON files in `./urls`, use Docker Compose:
 
-`add_url` is bundled inside the Docker image and available on `PATH`. It always writes files under `/app/urls` and prints a ready-to-use short URL based on `SHORT_BASE_URL` (set in `docker-compose.yml`, defaults to `https://go.example.com`).
+```bash
+docker compose up --build -d
+docker compose exec shortener add_url links.json https://github.com --short gh
+```
 
-## Environment Variables
+The commands below use `docker compose exec shortener`; with `docker run` as above, use `docker exec ishrink` instead.
+
+ishrink serves plain HTTP. Put a reverse proxy in front of it for HTTPS.
+
+## Published image
+
+Tagged releases are built by GitHub Actions and published to the GitHub Container Registry for `linux/amd64` and `linux/arm64`:
+
+```bash
+docker pull ghcr.io/itefix/ishrink:latest
+```
+
+## Environment variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SHORT_BASE_URL` | `https://go.example.com` | Base URL printed by `add_url` when displaying the ready-to-use short link |
-| `HTTP_PORT` | `8080` | Port Nginx listens on inside the container (also mapped to the same host port) |
-| `HOME_REDIRECT_URL` | `https://itefix.net` | Where the homepage (`/`) redirects to (301); must be an `http://` or `https://` URL, otherwise generation fails |
+| `SHORT_BASE_URL` | `https://go.example.com` | Base URL that `add_url` prints in front of the short code |
+| `HTTP_PORT` | `8080` | Port the server listens on |
+| `BIND_ADDRESS` | `0.0.0.0` | Address the server listens on; the default is IPv4 only, `::` accepts IPv6 and IPv4 |
+| `HOME_REDIRECT_URL` | unset | `http://` or `https://` URL that `/` redirects to; unset, `/` returns 404 |
+| `FORWARD_QUERY` | `false` | If `true`, the query string of a request is appended to the target URL |
+| `URLS_DIR` | `/app/urls` | Directory holding the JSON files |
 
-Example — run on a non-standard port:
-```bash
-HTTP_PORT=9000 docker-compose up --build -d
-```
+The server refuses to start if a value is invalid.
 
-## Adding URLs with add_url
+## Redirect behaviour
 
-The `add_url` command simplifies adding new shortened URLs. It automatically generates short codes, handles JSON formatting, and supports prefix/suffix customization.
+- Redirects use status **302**, so browsers ask again and changed, deleted or expired mappings take effect for returning visitors.
+- Short codes are matched **ignoring case**: `/GH` and `/gh` are the same.
+- One trailing slash is ignored: `/gh/` works like `/gh`.
+- The query string does not take part in matching: `/gh?utm=1` redirects to the target of `gh`. Set `FORWARD_QUERY=true` to pass it on.
+- Anything else returns 404.
 
-The printed short URL base is controlled by `SHORT_BASE_URL` set in `docker-compose.yml`.
-
-### Basic usage
-
-```bash
-docker-compose exec shortener add_url <file.json> <url> [OPTIONS]
-```
-
-### Examples
-
-**Auto-generate short code with prefix:**
-```bash
-docker-compose exec shortener add_url links.json https://github.com --prefix "gh"
-# Result: https://go.example.com/gh_<random6> -> https://github.com
-```
-
-**Use specific short code:**
-```bash
-docker-compose exec shortener add_url links.json https://example.com --short "ex"
-# Result: https://go.example.com/ex -> https://example.com
-```
-
-**With prefix, suffix, and description:**
-```bash
-docker-compose exec shortener add_url links.json https://docs.example.com --prefix "docs" --suffix "site" --desc "Official documentation"
-# Result: https://go.example.com/docs_a1b2c3_site -> https://docs.example.com
-```
-
-**Override the printed public domain:**
-
-Edit `SHORT_BASE_URL` in `docker-compose.yml`, then recreate the container:
-```yaml
-environment:
-  - SHORT_BASE_URL=https://go.yourdomain.tld
-```
-
-### Script options
-
-| Option | Arguments | Description |
-|--------|-----------|-------------|
-| `--prefix PREFIX` | string | Add prefix to generated short code |
-| `--suffix SUFFIX` | string | Add suffix to generated short code |
-| `--short CODE` | string | Use specific short code (no auto-generation) |
-| `--desc DESCRIPTION` | string | Add description/comment for the mapping |
-| `--expiry DATETIME` | ISO 8601 string | Set expiry date (e.g. `2026-12-31T23:59:59`) |
-| `--verbose` | none | Show full output: added mapping, config regeneration log, current mappings (default: only the short URL is printed) |
-| `--help` | none | Show usage information |
-
-## List and Delete Tools
-
-### list_urls
-
-List entries in one JSON file with expiry status.
+## Adding URLs
 
 ```bash
-docker-compose exec shortener list_urls links.json
+docker compose exec shortener add_url <file.json> <url> [OPTIONS]
 ```
 
-Output includes:
-- short code
-- status (`active`, `expired`, `invalid`)
-- expiry value (if present)
-- target URL
+The file is created if needed. Its name must end in `.json`. The command prints the short URL.
 
-### delete_url
+| Option | Description |
+|--------|-------------|
+| `--short CODE` | Use a specific short code instead of a generated one |
+| `--prefix PREFIX` | Add a prefix, separated by `_` |
+| `--suffix SUFFIX` | Add a suffix, separated by `_` |
+| `--desc DESCRIPTION` | Add a description |
+| `--expiry DATETIME` | Stop redirecting after this time |
+| `--verbose` | Also show the file and its mappings |
+| `--help` | Show usage |
 
-Delete entries by short code from one JSON file.
+Short codes may contain letters, numbers, `_` and `-`, and must be unique across all files.
 
-After deletion, config is regenerated and Nginx is reloaded automatically.
-
-Exact match:
 ```bash
-docker-compose exec shortener delete_url links.json gh
+# Generated code: https://go.example.com/gh_<six letters>
+docker compose exec shortener add_url links.json https://github.com --prefix gh
+
+# Specific code with description and expiry
+docker compose exec shortener add_url links.json https://example.com/event --short evt \
+  --desc "Spring event" --expiry 2027-03-31T23:59:59+02:00
+
+# Quote URLs that contain special characters
+docker compose exec shortener add_url links.json 'https://shop.example.net/pay?id=488&method=card'
 ```
 
-Wildcard match (`*` and `?`):
+## Listing and deleting
+
 ```bash
-docker-compose exec shortener delete_url links.json 'gh_*' --wildcard
+# List the JSON files
+docker compose exec shortener list_urls
+
+# List the entries of one file with their status: active, expired or invalid
+docker compose exec shortener list_urls links.json
+
+# Delete one short code (case sensitive)
+docker compose exec shortener delete_url links.json gh
+
+# Delete by wildcard (* and ?), previewing first
+docker compose exec shortener delete_url links.json 'promo-*' --wildcard --dry-run
+docker compose exec shortener delete_url links.json 'promo-*' --wildcard
 ```
 
-Dry run (preview only):
-```bash
-docker-compose exec shortener delete_url links.json 'promo-*' --wildcard --dry-run
+## JSON files
+
+Each file in the URL directory holds an array of entries, or a single entry. Files can be edited by hand.
+
+```json
+[
+  {
+    "short": "gh",
+    "url": "https://github.com",
+    "description": "GitHub homepage",
+    "expiry": "2099-12-31T23:59:59"
+  }
+]
 ```
 
-## Architecture & How It Works
+| Field | Required | Description |
+|-------|----------|-------------|
+| `short` | Yes | Short code (`gh` for `/gh`) |
+| `url` | Yes | Target URL |
+| `description` | No | Free text |
+| `expiry` | No | Time after which the mapping no longer redirects |
 
-This shortener uses Nginx's **map directive** for efficient, O(1) URI-to-target lookups:
+`expiry` takes an ISO 8601 date or date and time, such as `2027-03-31`, `2027-03-31T23:59`, `2027-03-31T23:59:59Z` or `2027-03-31T23:59:59+02:00`, or `@` followed by a Unix timestamp. Values without a time zone are in UTC. A date alone means the start of that day.
 
-1. **Configuration Generation** (`generate_redirects.sh`): Reads JSON files from `/app/urls`, validates expiry dates, and generates an Nginx map structure. Only non-expired entries are included.
+Entries are skipped, with a message in the log, if `short` or `url` is missing or not a string, the expiry cannot be parsed, a value contains control characters, or the short code starts with `/` or contains a space, `?` or `#`.
 
-2. **Map-based Routing**: The generated configuration contains:
-   ```nginx
-   map $request_uri $redirect_target {
-       default "";
-       "/gh" "https://github.com";
-       "/ex" "https://example.com";
-       ...
-   }
-   ```
+If a code is defined more than once, the first definition that has not expired wins, taking files in alphabetical order. Hidden files and files not ending in `.json` are ignored.
 
-3. **Single Location Block**: All requests go through one location that checks if a mapping exists:
-   ```nginx
-   location / {
-       if ($redirect_target != "") {
-           return 301 $redirect_target;
-       }
-       return 404;
-   }
-   ```
+## Container notes
 
-4. **Reload Triggers**: Configuration is regenerated and reloaded when:
-   - JSON files in `/app/urls` change (monitored by inotifywait)
-   - `add_url` or `delete_url` tools are called (immediate regenerate + reload)
+The image holds no shell. The process runs as root, so that the commands can write to the volume. To run as another user, make the URL directory writable for that user and set `--user`.
 
-## Auto Reload Behavior
-
-- On container start, `entrypoint.sh` generates the initial map configuration.
-- A background watcher (`inotifywait`) monitors `/app/urls` for create/modify/delete/move events and triggers regeneration.
-- `add_url` and `delete_url` tools also trigger immediate generate + reload after modifying JSON files, ensuring changes are active within milliseconds.
-
-## URL Entry Schema
-
-Each URL mapping supports:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `short` | string | Yes | The short code (e.g., "gh" for `/gh`) |
-| `url` | string | Yes | The target URL to redirect to |
-| `description` | string | No | Human-readable description |
-| `expiry` | ISO 8601 datetime | No | When this redirect expires (e.g., "2026-12-31T23:59:59") |
+The commands write a `.lock` file in the URL directory, which lets several of them run at the same time safely.
 
 ## Troubleshooting
 
-**URLs not redirecting after adding JSON files?**
-- Check container logs: `docker-compose logs -f shortener`
-- Verify the file landed under `urls/` and contains valid JSON
-- Check generated config: `docker-compose exec shortener cat /etc/nginx/conf.d/redirects.conf`
+- **A URL does not redirect:** check `docker compose logs shortener` for skipped entries or invalid files, and `list_urls <file.json>` for the entry's status.
+- **The container exits at start:** the log names the invalid setting.
+- **Port already in use:** choose another, for example `HTTP_PORT=9000 docker compose up -d`.
 
-**"Connection refused" on localhost:8080?**
-- Ensure container is running: `docker-compose ps`
-- Check if the port is already in use; change it with `HTTP_PORT=9000 docker-compose up -d`
+## Upgrading from 1.x
 
-**Nginx welcome page appears instead of redirects?**
-- Rebuild to ensure stock `default.conf` is removed: `docker-compose up --build -d`
-- Confirm active config: `docker-compose exec shortener ls -la /etc/nginx/conf.d/`
-- Inspect generated routes: `docker-compose exec shortener cat /etc/nginx/conf.d/redirects.conf`
+Existing JSON files, the `/app/urls` volume and the command names and options carry over. Review the *Changed* and *Removed* sections of the [CHANGELOG](CHANGELOG.md) before upgrading, in particular:
 
-**Expired URLs still redirecting?**
-- Verify ISO 8601 format: `"2026-12-31T23:59:59"`
-- If you edited JSON manually, wait a moment for the watcher to regenerate config, then check logs
+- Redirects are 302 instead of 301.
+- `/` returns 404 unless `HOME_REDIRECT_URL` is set.
+- Entries with an expiry that cannot be parsed no longer redirect.
+
+## Development
+
+With Go 1.22 or later:
+
+```bash
+go test ./...
+URLS_DIR=./urls go run .
+URLS_DIR=./urls go run . add_url links.json https://example.com
+```
+
+Building the image (`docker build -t ishrink:local .`) also runs the tests.
+
+## Versioning and releases
+
+The project follows [Semantic Versioning](https://semver.org/) and keeps a [CHANGELOG](CHANGELOG.md). To release:
+
+1. Set the version in `VERSION` and in this README.
+2. Add a `## [X.Y.Z] - YYYY-MM-DD` section to `CHANGELOG.md`, and add its link at the bottom.
+3. Commit and push to `main`.
+4. Tag and push: `git tag X.Y.Z && git push origin X.Y.Z`.
+
+The tag push triggers [build-image.yml](.github/workflows/build-image.yml), which publishes `X.Y.Z`, `X.Y`, `X` and `latest`. [cleanup-images.yml](.github/workflows/cleanup-images.yml) removes untagged images older than 30 days; it runs weekly and can be started manually with an optional dry run.
+
+## License
+
+This project is licensed under the BSD 2-Clause License; see [LICENSE](LICENSE).

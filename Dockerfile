@@ -1,18 +1,28 @@
-FROM nginx:alpine
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
-RUN apk add --no-cache jq bash inotify-tools
+ARG TARGETOS TARGETARCH
 
-# Remove stock nginx site so only generated redirects config is active.
-RUN rm -f /etc/nginx/conf.d/default.conf
+WORKDIR /src
 
+COPY go.mod VERSION *.go ./
+RUN go test ./...
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/app/ishrink .
+
+# The binary acts as the command it is called by.
+RUN mkdir -p /out/app/urls /out/usr/local/bin && \
+    for name in ishrink add_url list_urls delete_url; do \
+        ln -s /app/ishrink /out/usr/local/bin/$name; \
+    done
+
+FROM scratch
+
+COPY --from=build /out/ /
+COPY LICENSE /app/
+
+ENV PATH=/usr/local/bin
 WORKDIR /app
 
-COPY VERSION generate_redirects.sh entrypoint.sh add_url.sh list_urls.sh delete_url.sh /app/
-COPY nginx.conf /etc/nginx/nginx.conf
+EXPOSE 8080
 
-RUN chmod +x /app/generate_redirects.sh /app/entrypoint.sh /app/add_url.sh /app/list_urls.sh /app/delete_url.sh && \
-    ln -sf /app/add_url.sh /usr/local/bin/add_url && \
-    ln -sf /app/list_urls.sh /usr/local/bin/list_urls && \
-    ln -sf /app/delete_url.sh /usr/local/bin/delete_url
-
-CMD ["/app/entrypoint.sh"]
+ENTRYPOINT ["/app/ishrink"]
